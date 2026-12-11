@@ -99,6 +99,9 @@ LOGOUT_REDIRECT_URL = "inicio"
 CRISPY_ALLOWED_TEMPLATE_PACKS = "bootstrap5"
 CRISPY_TEMPLATE_PACK = "bootstrap5"
 
+# Correo
+EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+
 # HTTPS
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_SSL_REDIRECT = env.bool("SECURE_SSL_REDIRECT", default=False)
