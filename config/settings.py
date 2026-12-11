@@ -24,6 +24,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "cuentas",
+    "paginas",
 ]
 
 MIDDLEWARE = [
@@ -86,6 +87,11 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Usuario personalizado
 AUTH_USER_MODEL = "cuentas.UsuarioPersonalizado"
+
+# Cuentas de usuario
+LOGIN_URL = "login"
+LOGIN_REDIRECT_URL = "inicio"
+LOGOUT_REDIRECT_URL = "inicio"
 
 # HTTPS
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
