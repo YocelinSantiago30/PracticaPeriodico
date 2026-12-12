@@ -3,7 +3,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from .models import Articulo
+from .models import Articulo, Comentario
 
 
 class PruebasArticulos(TestCase):
@@ -116,3 +116,93 @@ class PruebasMisArticulos(TestCase):
         self.assertTemplateUsed(respuesta, "articulos/mis_articulos.html")
         self.assertContains(respuesta, "Artículo de la autora")
         self.assertNotContains(respuesta, "Artículo del otro")
+
+
+
+
+class PruebasComentarios(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        Usuario = get_user_model()
+        cls.autora = Usuario.objects.create_user(
+            username="autora", email="autora@ejemplo.mx", password="Clave-segura-2026"
+        )
+        cls.lector = Usuario.objects.create_user(
+            username="lector", email="lector@ejemplo.mx", password="Clave-segura-2026"
+        )
+        cls.articulo = Articulo.objects.create(
+            titulo="Un buen título", cuerpo="Texto del artículo.", autor=cls.autora
+        )
+        cls.comentario = Comentario.objects.create(
+            articulo=cls.articulo, comentario="Muy interesante.", autor=cls.lector
+        )
+        cls.url_comentar = reverse("articulo_comentar", args=[cls.articulo.pk])
+        cls.url_eliminar_comentario = reverse(
+            "comentario_eliminar", args=[cls.comentario.pk]
+        )
+
+    def test_modelo(self):
+        self.assertEqual(str(self.comentario), "Muy interesante.")
+        self.assertEqual(self.articulo.comentarios.count(), 1)
+
+    def test_detalle_muestra_comentarios(self):
+        respuesta = self.client.get(self.articulo.get_absolute_url())
+        self.assertContains(respuesta, "Comentarios (1)")
+        self.assertContains(respuesta, "Muy interesante.")
+        self.assertContains(respuesta, "Inicia sesión")
+
+    def test_comentar_requiere_sesion(self):
+        respuesta = self.client.post(self.url_comentar, {"comentario": "Hola."})
+        self.assertRedirects(respuesta, f"{reverse('login')}?next={self.url_comentar}")
+        self.assertEqual(Comentario.objects.count(), 1)
+
+    def test_comentar(self):
+        self.client.force_login(self.autora)
+        respuesta = self.client.post(self.url_comentar, {"comentario": "¡Gracias!"})
+        self.assertRedirects(respuesta, self.articulo.get_absolute_url())
+        nuevo = Comentario.objects.get(comentario="¡Gracias!")
+        self.assertEqual(nuevo.autor, self.autora)
+        self.assertEqual(nuevo.articulo, self.articulo)
+
+    def test_comentario_vacio(self):
+        self.client.force_login(self.autora)
+        respuesta = self.client.post(self.url_comentar, {"comentario": ""})
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "Este campo es obligatorio")
+        self.assertEqual(Comentario.objects.count(), 1)
+
+    def test_comentar_solo_por_post(self):
+        self.client.force_login(self.autora)
+        respuesta = self.client.get(self.url_comentar)
+        self.assertEqual(respuesta.status_code, 405)
+
+    def test_lista_muestra_numero_de_comentarios(self):
+        respuesta = self.client.get(reverse("articulo_lista"))
+        self.assertContains(respuesta, "1 comentario")
+
+    def test_autor_del_comentario_ve_boton_eliminar(self):
+        self.client.force_login(self.lector)
+        respuesta = self.client.get(self.articulo.get_absolute_url())
+        self.assertContains(respuesta, self.url_eliminar_comentario)
+        self.client.force_login(self.autora)
+        respuesta = self.client.get(self.articulo.get_absolute_url())
+        self.assertNotContains(respuesta, self.url_eliminar_comentario)
+
+    def test_autor_puede_eliminar_su_comentario(self):
+        self.client.force_login(self.lector)
+        respuesta = self.client.post(self.url_eliminar_comentario)
+        self.assertRedirects(respuesta, self.articulo.get_absolute_url())
+        self.assertEqual(Comentario.objects.count(), 0)
+
+    def test_otro_usuario_no_puede_eliminar_comentario(self):
+        self.client.force_login(self.autora)
+        respuesta = self.client.post(self.url_eliminar_comentario)
+        self.assertEqual(respuesta.status_code, 403)
+        self.assertEqual(Comentario.objects.count(), 1)
+
+    def test_eliminar_comentario_requiere_sesion(self):
+        respuesta = self.client.post(self.url_eliminar_comentario)
+        self.assertRedirects(
+            respuesta, f"{reverse('login')}?next={self.url_eliminar_comentario}"
+        )
+        self.assertEqual(Comentario.objects.count(), 1)
