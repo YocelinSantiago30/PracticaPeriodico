@@ -1,6 +1,7 @@
 # cuentas/tests.py
 import re
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.test import TestCase
@@ -124,3 +125,11 @@ class PruebasContrasena(TestCase):
         self.assertTrue(self.usuario.check_password("Nueva-clave-2026"))
         respuesta = self.client.get(enlace, follow=True)
         self.assertFalse(respuesta.context["validlink"])
+
+
+    def test_correo_personalizado(self):
+        self.client.post(reverse("password_reset"), {"email": "ana@ejemplo.mx"})
+        correo = mail.outbox[0]
+        self.assertEqual(correo.subject, "Recupera tu contraseña del Periódico")
+        self.assertIn("Hola, ana:", correo.body)
+        self.assertEqual(correo.from_email, settings.DEFAULT_FROM_EMAIL)
